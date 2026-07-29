@@ -115,5 +115,6 @@ Opens at `http://127.0.0.1:7000`. Hot-reload is available for frontend changes.
 
 <p align="center">
   <a href="https://github.com/odysseus-dev/odysseus">Main Project</a> ·
-  <a href="https://github.com/Pant0x/odysseus-windows-app">Windows Port</a>
+  <a href="https://github.com/Pant0x/odysseus-windows-app">Windows Port</a> ·
+  <a href="https://ko-fi.com/pant0x">Support on Ko-fi</a>
 </p>
