@@ -2,7 +2,7 @@
 ; Requires Inno Setup 6+ (https://jrsoftware.org/isdl.php)
 
 #define MyAppName "Odysseus"
-#define MyAppVersion "1.0.3"
+#define MyAppVersion "1.0.4"
 #define MyAppPublisher "Odysseus"
 #define MyAppURL "https://github.com/odysseus-dev/odysseus"
 #define MyAppExeName "Odysseus.exe"

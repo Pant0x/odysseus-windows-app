@@ -17,7 +17,7 @@ from packaging.version import Version
 UPSTREAM_REPO = "odysseus-dev/odysseus"
 CUSTOM_REPO_DEFAULT = "Pant0x/odysseus-windows-app"
 CUSTOM_REPO = os.environ.get("ODYSSEUS_UPDATE_REPO", CUSTOM_REPO_DEFAULT).strip()
-CURRENT_VERSION = "1.0.3"
+CURRENT_VERSION = "1.0.4"
 
 
 def _fetch_release(repo: str, timeout: int):
@@ -102,6 +102,10 @@ def show_update_dialog(update_info: dict):
         dialog.configure(bg="#1a1c23")
         dialog.config(highlightbackground="#e06c75", highlightcolor="#e06c75", highlightthickness=1)
         dialog.resizable(False, False)
+        try:
+            dialog.iconbitmap(default="")
+        except Exception:
+            pass
 
         w, h = 420, 260
         ws = dialog.winfo_screenwidth()

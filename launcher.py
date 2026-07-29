@@ -359,6 +359,42 @@ def main_loop(url):
     open_webview(url)
 
 
+# ── Backward-compatible aliases (used by tests) ──────────────
+
+def create_tray_image():
+    """Create a 64x64 tray icon image (PIL)."""
+    from PIL import Image, ImageDraw
+    img = Image.new('RGBA', (64, 64), (0, 0, 0, 0))
+    dc = ImageDraw.Draw(img)
+    dc.ellipse([2, 2, 62, 62], fill=(224, 108, 117, 255))
+    return img
+
+
+def on_open_browser(icon, item, url):
+    """Open the app in the default browser (tray menu callback)."""
+    import webbrowser
+    webbrowser.open(url)
+
+
+def on_exit(icon, item):
+    """Exit the app from the tray menu."""
+    global _exit
+    _exit = True
+    icon.stop()
+
+
+def open_browser(url, splash_root=None, delay=3.5):
+    """Open the app URL in the default browser."""
+    import webbrowser
+    if splash_root is not None:
+        try:
+            splash_root.after(100, splash_root.destroy)
+        except Exception:
+            pass
+    time.sleep(delay)
+    webbrowser.open(url)
+
+
 if __name__ == "__main__":
     bind_host = os.getenv("APP_BIND", "127.0.0.1")
     preferred_port = int(os.getenv("APP_PORT", "7000"))
