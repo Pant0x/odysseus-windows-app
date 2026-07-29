@@ -15,7 +15,8 @@ import urllib.error
 from packaging.version import Version
 
 UPSTREAM_REPO = "odysseus-dev/odysseus"
-CUSTOM_REPO = os.environ.get("ODYSSEUS_UPDATE_REPO", "").strip()
+CUSTOM_REPO_DEFAULT = "Pant0x/odysseus-windows-app"
+CUSTOM_REPO = os.environ.get("ODYSSEUS_UPDATE_REPO", CUSTOM_REPO_DEFAULT).strip()
 CURRENT_VERSION = "1.0.3"
 
 
