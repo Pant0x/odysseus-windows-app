@@ -2,7 +2,7 @@
 ; Requires Inno Setup 6+ (https://jrsoftware.org/isdl.php)
 
 #define MyAppName "Odysseus"
-#define MyAppVersion "1.0.2"
+#define MyAppVersion "1.0.3"
 #define MyAppPublisher "Odysseus"
 #define MyAppURL "https://github.com/odysseus-dev/odysseus"
 #define MyAppExeName "Odysseus.exe"
@@ -41,7 +41,8 @@ Name: "desktopicon"; Description: "Create a &desktop shortcut"; GroupDescription
 Name: "autostart"; Description: "Launch on &Windows startup"; GroupDescription: "Startup options:"; Flags: checkedonce
 
 [Files]
-Source: "..\dist\Odysseus\*"; DestDir: "{app}"; Flags: ignoreversion recursesubdirs createallsubdirs
+Source: "..\dist\Odysseus\Odysseus.exe"; DestDir: "{app}"; Flags: ignoreversion
+Source: "..\dist\Odysseus\_internal\*"; DestDir: "{app}\_internal"; Flags: ignoreversion recursesubdirs createallsubdirs
 
 [Icons]
 Name: "{autoprograms}\Odysseus"; Filename: "{app}\Odysseus.exe"; WorkingDir: "{app}"; IconFilename: "{app}\_internal\static\icons\desktop_icon.ico"

@@ -16,7 +16,7 @@ from packaging.version import Version
 
 UPSTREAM_REPO = "odysseus-dev/odysseus"
 CUSTOM_REPO = os.environ.get("ODYSSEUS_UPDATE_REPO", "").strip()
-CURRENT_VERSION = "1.0.2"
+CURRENT_VERSION = "1.0.3"
 
 
 def _fetch_release(repo: str, timeout: int):

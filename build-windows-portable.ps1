@@ -13,7 +13,7 @@ $ErrorActionPreference = "Stop"
 $SCRIPT_DIR = $PSScriptRoot
 Set-Location -Path $SCRIPT_DIR
 
-$APP_VERSION = "1.0.2"
+$APP_VERSION = "1.0.3"
 $APP_NAME = "Odysseus"
 $APP_ICON = "static\icons\desktop_icon.ico"
 $DIST_DIR = "dist"
@@ -91,7 +91,11 @@ $excludeModules = @(
 if ($LASTEXITCODE -ne 0) { Fail "PyInstaller build failed." }
 
 Write-Host "Moving to $BUILD_DIR"
-Copy-Item "$TEMP_BUILD_DIR\$APP_NAME\*" $BUILD_DIR\ -Recurse -Force
+Remove-Item -Recurse -Force $BUILD_DIR -ErrorAction SilentlyContinue
+New-Item -ItemType Directory -Path $BUILD_DIR -Force | Out-Null
+Copy-Item "$TEMP_BUILD_DIR\$APP_NAME\Odysseus.exe" $BUILD_DIR\ -Force
+Copy-Item "$TEMP_BUILD_DIR\$APP_NAME\_internal" $BUILD_DIR\ -Recurse -Force
+if (-not (Test-Path "$BUILD_DIR\_internal")) { Fail "_internal directory missing after copy!" }
 Remove-Item -Recurse -Force $TEMP_BUILD_DIR -ErrorAction SilentlyContinue
 Remove-Item -Recurse -Force "build" -ErrorAction SilentlyContinue
 
@@ -99,6 +103,8 @@ Write-Host ""
 Write-Host "EXE built: $SCRIPT_DIR\$BUILD_DIR\$APP_NAME.exe" -ForegroundColor Green
 $exeSize = (Get-Item "$BUILD_DIR\$APP_NAME.exe").Length / 1MB
 Write-Host ("Size: {0:N1} MB" -f $exeSize) -ForegroundColor Gray
+$internalSize = (Get-ChildItem "$BUILD_DIR\_internal" -Recurse -File | Measure-Object Length -Sum).Sum / 1MB
+Write-Host ("_internal payload: {0:N0} files, {1:N0} MB" -f @((Get-ChildItem "$BUILD_DIR\_internal" -Recurse -File | Measure-Object).Count, $internalSize)) -ForegroundColor Gray
 
 # 5. Build installer (if Inno Setup available)
 Write-Step "Building Windows installer"
