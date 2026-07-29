@@ -114,7 +114,9 @@ Opens at `http://127.0.0.1:7000`. Hot-reload is available for frontend changes.
 ---
 
 <p align="center">
-  <a href="https://github.com/odysseus-dev/odysseus">Main Project</a> ·
-  <a href="https://github.com/Pant0x/odysseus-windows-app">Windows Port</a> ·
-  <a href="https://ko-fi.com/pant0x"><img src="https://ko-fi.com/img/githubbutton_sm.svg" alt="Support on Ko-fi" height="36"></a>
+  <a href="https://github.com/odysseus-dev/odysseus"><img src="docs/odysseus-wordmark.png" alt="Odysseus" height="28"></a>
+  &nbsp;&nbsp;
+  <a href="https://github.com/Pant0x/odysseus-windows-app"><img src="https://img.shields.io/badge/Download-Windows_App-0078D6?style=for-the-badge&logo=windows&logoColor=white" alt="Download Windows App"></a>
+  &nbsp;&nbsp;
+  <a href="https://ko-fi.com/pant0x"><img src="https://ko-fi.com/img/githubbutton_sm.svg" alt="Support on Ko-fi" height="32"></a>
 </p>
