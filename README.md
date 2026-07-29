@@ -3,74 +3,117 @@
 </p>
 
 <p align="center">
-  A self-hosted AI workspace for chat, agents, research, documents, email, notes, calendar, and local model workflows.
+  <strong>Windows Desktop Port</strong> — A standalone, self-hosted AI workspace for chat, agents, research, documents, email, notes, calendar, and local model workflows.
 </p>
 
 <p align="center">
+  <a href="#features">Features</a> ·
+  <a href="#download">Download</a> ·
   <a href="#quick-start">Quick Start</a> ·
-  <a href="docs/setup.md">Setup Guide</a> ·
-  <a href="CONTRIBUTING.md">Contributing</a> ·
-  <a href="ROADMAP.md">Roadmap</a>
+  <a href="#building">Building</a> ·
+  <a href="https://github.com/odysseus-dev/odysseus">Main Project</a>
 </p>
 
-<p align="center">
-  <a href="https://repology.org/project/odysseus-ai/versions"><img src="https://repology.org/badge/vertical-allrepos/odysseus-ai.svg" alt="Packaging status"></a>
-</p>
+---
 
-<p align="center">
-  <img src="docs/odysseus-browser.jpg" alt="Odysseus interface">
-</p>
+## About
+
+This is the **Windows desktop port** of [Odysseus](https://github.com/odysseus-dev/odysseus) — a self-hosted AI workspace. It packages the web UI into a native Windows application with system tray integration, single-instance locking, automatic updates, and a portable installer.
+
+> The core Odysseus project is developed at [github.com/odysseus-dev/odysseus](https://github.com/odysseus-dev/odysseus). This fork maintains the Windows-specific packaging and distribution.
+
+---
+
+## Features
+
+- **Desktop Experience** — Native Windows window (Edge Chromium via pywebview) with minimize-to-tray
+- **System Tray** — Background operation with tray menu (Open, Launch on Startup, Check for Updates, Exit)
+- **Single Instance** — Named mutex prevents duplicate launches; second instance brings the first to front
+- **Dynamic Port** — Automatically finds an available port if the default (7000) is in use
+- **Auto-Updater** — Checks both your fork and upstream for new releases every 12 hours
+- **Clean Shutdown** — Graceful subprocess termination on exit
+- **Inno Setup Installer** — ~77 MB compressed installer, ~211 MB installed
+
+---
+
+## Download
+
+Get the latest installer from the [Releases](https://github.com/Pant0x/odysseus-windows-app/releases) page.
+
+**Requirements:** Windows 10+, 64-bit, 4 GB+ RAM recommended.
 
 ---
 
 ## Quick Start
 
-> `dev` is the default branch and gets the newest changes first. Use [`main`](https://github.com/odysseus-dev/odysseus/tree/main) if you want the more curated branch.
+1. Download `OdysseusSetup-1.0.2.exe` from [Releases](https://github.com/Pant0x/odysseus-windows-app/releases)
+2. Run the installer — Odysseus starts automatically after installation
+3. The app icon appears in your system tray
+4. Click **Open Odysseus** from the tray to launch the window
+5. Complete the initial setup wizard in the browser
 
-```bash
-git clone https://github.com/odysseus-dev/odysseus.git
-cd odysseus
-cp .env.example .env
-docker compose up -d --build
+> The server runs in the background even when the window is closed. To fully quit, select **Exit** from the tray menu.
+
+---
+
+## Building
+
+### Prerequisites
+
+- Python 3.11+
+- Node.js 18+
+- Inno Setup 6+ (for installer)
+
+### Setup
+
+```powershell
+git clone https://github.com/Pant0x/odysseus-windows-app.git
+cd odysseus-windows-app
+python -m venv .venv
+.venv\Scripts\Activate.ps1
+pip install -r requirements.txt
 ```
 
-Open `http://localhost:7000` when the containers are healthy. The first admin password is printed in `docker compose logs odysseus`.
+### Build Portable EXE + Installer
 
-Native installs, GPU notes, Windows/macOS instructions, HTTPS, and configuration live in the [setup guide](docs/setup.md).
+```powershell
+.\build-windows-portable.ps1
+```
 
-## Features
+Outputs:
+- `dist\Odysseus\Odysseus.exe` — portable standalone EXE
+- `dist\OdysseusSetup-1.0.2.exe` — Inno Setup installer
 
-- **Chat + Agents** — local/API models, tools, MCP, files, shell, skills, and memory.
-- **Cookbook** — hardware-aware model recommendations, downloads, and serving.
-- **Deep Research** — multi-step web research with source reading and report generation.
-- **Compare** — blind side-by-side model testing and synthesis.
-- **Documents** — writing-first editor with AI edits, suggestions, Markdown, HTML, CSV, and syntax highlighting.
-- **Email** — IMAP/SMTP inbox with triage, tags, summaries, reminders, and reply drafts.
-- **Notes, Tasks + Calendar** — reminders, todos, scheduled agent tasks, and CalDAV sync.
-- **Extras** — gallery/image editor, themes, uploads, web search, presets, sessions, and 2FA.
+### Development Mode
 
-## Demo
+```powershell
+python launcher.py
+```
 
-A full hover-to-play tour lives on the landing page: [`docs/index.html`](docs/index.html).
+Opens at `http://127.0.0.1:7000`. Hot-reload is available for frontend changes.
 
-## Contributing
+---
 
-Help is welcome. The best entry points are fresh-install testing, provider setup bugs, mobile/editor polish, docs, and small focused refactors. See [CONTRIBUTING.md](CONTRIBUTING.md) and [ROADMAP.md](ROADMAP.md).
+## Configuration
 
-## Security
+| Environment Variable | Default | Description |
+|---|---|---|
+| `APP_BIND` | `127.0.0.1` | Server bind address |
+| `APP_PORT` | `7000` | Preferred server port |
+| `ODYSSEUS_UPDATE_REPO` | *(optional)* | Your GitHub fork for update checks (`owner/repo`) |
+| `ODYSSEUS_VERSION` | `1.0.2` | Current version tag |
 
-Odysseus is a self-hosted workspace with powerful local tools. Keep auth enabled, keep private data out of Git, and do not expose raw model/service ports publicly. Deployment details are in the [setup guide](docs/setup.md#security-notes).
+---
 
-## Star History
+## Credits
 
-<a href="https://www.star-history.com/?repos=odysseus-dev%2Fodysseus&type=date&legend=top-left">
- <picture>
-   <source media="(prefers-color-scheme: dark)" srcset="https://api.star-history.com/chart?repos=odysseus-dev/odysseus&type=date&theme=dark&legend=top-left" />
-   <source media="(prefers-color-scheme: light)" srcset="https://api.star-history.com/chart?repos=odysseus-dev/odysseus&type=date&legend=top-left" />
-   <img alt="Star History Chart" src="https://api.star-history.com/chart?repos=odysseus-dev/odysseus&type=date&legend=top-left" />
- </picture>
-</a>
+- [Odysseus](https://github.com/odysseus-dev/odysseus) — the original AI workspace project
+- [pywebview](https://github.com/r0x0r/pywebview) — native GUI window
+- [pystray](https://github.com/moses-palmer/pystray) — system tray integration
 
-## License
+---
 
-AGPL-3.0-or-later -- see [LICENSE](LICENSE) and [ACKNOWLEDGMENTS.md](ACKNOWLEDGMENTS.md).
+<p align="center">
+  <a href="https://github.com/odysseus-dev/odysseus">Main Project</a> ·
+  <a href="https://github.com/Pant0x/odysseus-windows-app">Windows Port</a>
+</p>

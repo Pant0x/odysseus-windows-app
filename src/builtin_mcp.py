@@ -28,8 +28,6 @@ def _find_npx() -> str:
     if npx:
         return npx
     if IS_WINDOWS:
-        # Minimal-PATH fallbacks: npm's global bin lives under %APPDATA%\npm,
-        # and node's installer dir carries npx.cmd alongside node.exe.
         appdata = os.environ.get("APPDATA", os.path.expanduser("~"))
         for candidate in (
             os.path.join(appdata, "npm", "npx.cmd"),
@@ -42,8 +40,7 @@ def _find_npx() -> str:
             cand = os.path.join(os.path.dirname(node), "npx.cmd")
             if os.path.isfile(cand):
                 return cand
-        return "npx.cmd"  # fallback, will fail with a clear error
-    # Common POSIX locations when PATH is minimal (e.g. systemd)
+        return "npx.cmd"
     for candidate in [
         os.path.expanduser("~/.npm-global/bin/npx"),
         os.path.expanduser("~/.local/bin/npx"),
@@ -52,13 +49,45 @@ def _find_npx() -> str:
     ]:
         if os.path.isfile(candidate):
             return candidate
-    # Try to find node and use npx from same dir
     node = shutil.which("node")
     if node:
         npx_candidate = os.path.join(os.path.dirname(node), "npx")
         if os.path.isfile(npx_candidate):
             return npx_candidate
-    return "npx"  # fallback, will fail with a clear error
+    return "npx"
+
+
+def _find_node() -> str:
+    """Find the node executable on Windows."""
+    node = which_tool("node")
+    if node:
+        return node
+    if IS_WINDOWS:
+        appdata = os.environ.get("APPDATA", "")
+        for candidate in (
+            os.path.join(appdata, "npm", "node.exe"),
+            r"C:\Program Files\nodejs\node.exe",
+        ):
+            if os.path.isfile(candidate):
+                return candidate
+    return ""
+
+
+def _find_npx_cli() -> str:
+    """Find npx-cli.js, bypassing npx.cmd to avoid cmd.exe console windows.
+
+    npx.cmd is a batch file that runs ``node.exe npx-cli.js`` via cmd.exe.
+    Using node.exe + npx-cli.js directly lets CREATE_NO_WINDOW apply at the
+    node level instead of being lost through the cmd.exe intermediary.
+    """
+    node = _find_node()
+    if not node:
+        return ""
+    node_dir = os.path.dirname(os.path.abspath(node))
+    npx_cli = os.path.join(node_dir, "node_modules", "npm", "bin", "npx-cli.js")
+    if os.path.isfile(npx_cli):
+        return npx_cli
+    return ""
 
 # Server definitions: id -> (script path relative to project root, display name)
 #
@@ -159,42 +188,49 @@ async def register_builtin_servers(mcp_manager):
     npx_path = _find_npx()
     logger.info(f"NPX binary resolved to: {npx_path}")
 
+    # On Windows, resolve node.exe + npx-cli.js directly to avoid the cmd.exe
+    # intermediary.  npx.cmd is a batch file that runs node.exe under cmd.exe;
+    # the cmd.exe intermediary loses the CREATE_NO_WINDOW flag so node.exe
+    # opens a visible console window.
+    npx_command = npx_path
+    npx_args_prefix = []
+    if IS_WINDOWS:
+        node_exe = _find_node()
+        npx_cli = _find_npx_cli()
+        if node_exe and npx_cli:
+            npx_command = node_exe
+            npx_args_prefix = [npx_cli]
+            logger.info(f"Using direct node.exe: {node_exe}, npx-cli.js: {npx_cli}")
+
     async def _start_npx_servers():
         await asyncio.sleep(3)  # let Python servers finish first
         for server_id, cfg in _BUILTIN_NPX_SERVERS.items():
-            # Skip the server if its npx package isn't cached. Without this
-            # check, npx would try to download/install the package on first
-            # use, which can take minutes (or hang) on fresh installs without
-            # Playwright system deps. Wrapping that in asyncio.wait_for to
-            # bound the wait sounds reasonable, but mcp.client.stdio uses an
-            # internal anyio task group that can't survive the resulting
-            # cross-task cancellation: it raises "Attempted to exit cancel
-            # scope in a different task than it was entered in" in a sibling
-            # task, which cascades cancellations into the rest of the event
-            # loop and downs the app. Detecting installed-state up-front lets
-            # us bail with a useful warning before we ever touch stdio_client.
             args = cfg["args"]
             pkg_spec = _npx_package_from_args(args)
-            if pkg_spec and not await _is_npx_package_cached(npx_path, pkg_spec):
+            probe_cmd = npx_command
+            probe_args = npx_args_prefix
+            if pkg_spec and not await _is_npx_package_cached(probe_cmd, pkg_spec, probe_args):
                 logger.warning(
                     f"{cfg['name']} is not available.\n"
                     f"  Reason: npm package {pkg_spec!r} is not installed in the npx cache.\n"
                     f"  Impact: tools provided by this MCP server will be unavailable.\n"
-                    f"  Fix:    {os.path.basename(npx_path)} -y {pkg_spec} --version\n"
+                    f"  Fix:    {os.path.basename(npx_command)} -y {pkg_spec} --version\n"
                     f"          (run once, then restart Odysseus)\n"
                     f"  Notes:  this server is optional; see README.md "
                     f"'Built-in MCP servers' for details."
                 )
                 continue
 
-            logger.info(f"Starting NPX server: {cfg['name']} ({npx_path} {' '.join(args)})")
+            actual_cmd = npx_command
+            actual_args = npx_args_prefix + args
+            logger.info(f"Starting NPX server: {cfg['name']} ({actual_cmd} {' '.join(actual_args)})")
             try:
                 ok = await mcp_manager.connect_server(
                     server_id=server_id,
                     name=cfg["name"],
                     transport="stdio",
-                    command=npx_path,
-                    args=args,
+                    command=actual_cmd,
+                    args=actual_args,
                 )
                 if ok:
                     logger.info(f"Built-in NPX server registered: {cfg['name']}")
@@ -226,52 +262,39 @@ def _npx_package_from_args(args):
     return None
 
 
-async def _is_npx_package_cached(npx_path, package_spec, timeout_s=5):
+async def _is_npx_package_cached(npx_command, package_spec, args_prefix=None, timeout_s=5):
     """Probe whether an npx package is already in the local cache.
 
-    First checks the local `_npx` cache for an installed package. If the
-    package is not found there, falls back to `npx --no-install <pkg>
-    --version` so older npm layouts still work without downloading.
+    First checks the local ``_npx`` cache for an installed package. If the
+    package is not found there, falls back to running the probe synchronously
+    with ``CREATE_NO_WINDOW`` on Windows so no console appears.
+
+    *npx_command* is the executable (node.exe or npx.cmd) and *args_prefix*
+    is the optional prefix (e.g. ``[npx-cli.js]``) that precedes the npx
+    flags.
     """
     if _is_package_in_npx_cache(package_spec):
         return True
 
+    probe_args = (args_prefix or []) + ["--no-install", package_spec, "--version"]
     try:
-        proc = await asyncio.create_subprocess_exec(
-            npx_path, "--no-install", package_spec, "--version",
-            stdout=asyncio.subprocess.PIPE,
-            stderr=asyncio.subprocess.PIPE,
+        proc = subprocess.Popen(
+            [npx_command] + probe_args,
+            stdout=subprocess.PIPE,
+            stderr=subprocess.PIPE,
+            creationflags=subprocess.CREATE_NO_WINDOW if IS_WINDOWS else 0,
         )
-    except NotImplementedError:
-        try:
-            result = subprocess.run(
-                [npx_path, "--no-install", package_spec, "--version"],
-                capture_output=True,
-                timeout=timeout_s,
-            )
-        except (subprocess.TimeoutExpired, OSError, ValueError):
-            return False
-        return result.returncode == 0 and bool(result.stdout.strip())
     except (OSError, ValueError):
         return False
     try:
-        stdout, _ = await asyncio.wait_for(proc.communicate(), timeout=timeout_s)
-    except asyncio.TimeoutError:
+        stdout, _ = proc.communicate(timeout=timeout_s)
+    except subprocess.TimeoutExpired:
         try:
             proc.kill()
-            await proc.wait()
+            proc.wait(timeout=5)
         except Exception:
             pass
         return False
-    except asyncio.CancelledError:
-        # The probe was cancelled (e.g. app shutdown). Reap the child so it
-        # isn't orphaned, then propagate the cancellation.
-        try:
-            proc.kill()
-            await proc.wait()
-        except Exception:
-            pass
-        raise
     return proc.returncode == 0 and bool(stdout.strip())
 
 

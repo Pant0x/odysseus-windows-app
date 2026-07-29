@@ -9,6 +9,9 @@ build/
 venv/
 .venv/
 *.egg
+*.exe
+*.msi
+.env
 
 # Environment
 .env
@@ -56,6 +59,7 @@ services/data/
 Thumbs.db
 
 # Build artifacts
+*.spec
 *.cache
 cache/
 output.txt.txt
