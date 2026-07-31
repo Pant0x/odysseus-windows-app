@@ -9,6 +9,7 @@ release came from.
 import json
 import os
 import ssl
+import sys
 import tkinter as tk
 import urllib.request
 import urllib.error
@@ -22,6 +23,39 @@ CUSTOM_REPO = os.environ.get("ODYSSEUS_UPDATE_REPO", CUSTOM_REPO_DEFAULT).strip(
 # version" (which would make users see stale "update available" dialogs or
 # wrongly claim they're up to date).
 from src.constants import APP_VERSION as CURRENT_VERSION
+
+
+def _get_dialog_icon_path():
+    """Resolve the bundled desktop icon, frozen-build aware.
+
+    In source runs the icon lives at <repo>/static/icons/desktop_icon.ico; in
+    the frozen EXE it is inside PyInstaller's _MEIPASS extraction (bundled via
+    --add-data "static;static"). Returns None when the icon is missing so the
+    dialog can fall back to the default window icon.
+    """
+    try:
+        if getattr(sys, "frozen", False):
+            base = getattr(sys, "_MEIPASS", os.path.dirname(os.path.abspath(sys.executable)))
+        else:
+            base = os.path.dirname(os.path.abspath(__file__))
+        candidate = os.path.join(base, "static", "icons", "desktop_icon.ico")
+        if os.path.isfile(candidate):
+            return candidate
+    except Exception:
+        pass
+    return None
+
+
+def _apply_dialog_icon(dialog):
+    """Set the dialog window icon to the Odysseus desktop icon (best effort)."""
+    icon_path = _get_dialog_icon_path()
+    if not icon_path:
+        return
+    try:
+        dialog.iconbitmap(icon_path)
+        dialog.iconbitmap(default=icon_path)
+    except Exception:
+        pass
 
 
 def _fetch_release(repo: str, timeout: int):
@@ -106,10 +140,7 @@ def show_update_dialog(update_info: dict):
         dialog.configure(bg="#1a1c23")
         dialog.config(highlightbackground="#e06c75", highlightcolor="#e06c75", highlightthickness=1)
         dialog.resizable(False, False)
-        try:
-            dialog.iconbitmap(default="")
-        except Exception:
-            pass
+        _apply_dialog_icon(dialog)
 
         w, h = 420, 260
         ws = dialog.winfo_screenwidth()
@@ -198,6 +229,7 @@ def check_and_notify(background: bool = False):
             dialog.configure(bg="#1a1c23")
             dialog.config(highlightbackground="#e06c75", highlightcolor="#e06c75", highlightthickness=1)
             dialog.resizable(False, False)
+            _apply_dialog_icon(dialog)
 
             w, h = 300, 120
             ws = dialog.winfo_screenwidth()
