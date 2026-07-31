@@ -43,6 +43,12 @@ mcp
 pyotp
 qrcode[pil]
 croniter
+# Windows desktop shell (launcher.py): native window + system tray. Imported
+# lazily inside launcher.py, but they MUST be installed or the frozen EXE
+# silently loses the window and tray (and the build script would produce a
+# broken bundle).
+pystray
+pywebview
 pytest
 pytest-asyncio
 # starlette.testclient prefers httpx2 since Starlette 1.2.0 and warns on every
