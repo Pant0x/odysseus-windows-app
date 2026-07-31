@@ -17,7 +17,11 @@ from packaging.version import Version
 UPSTREAM_REPO = "odysseus-dev/odysseus"
 CUSTOM_REPO_DEFAULT = "Pant0x/odysseus-windows-app"
 CUSTOM_REPO = os.environ.get("ODYSSEUS_UPDATE_REPO", CUSTOM_REPO_DEFAULT).strip()
-CURRENT_VERSION = "1.0.4"
+# Single source of truth: APP_VERSION lives in src/constants.py. Importing it
+# here means a release bump can never silently desync the updater's "current
+# version" (which would make users see stale "update available" dialogs or
+# wrongly claim they're up to date).
+from src.constants import APP_VERSION as CURRENT_VERSION
 
 
 def _fetch_release(repo: str, timeout: int):

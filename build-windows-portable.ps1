@@ -13,7 +13,7 @@ $ErrorActionPreference = "Stop"
 $SCRIPT_DIR = $PSScriptRoot
 Set-Location -Path $SCRIPT_DIR
 
-$APP_VERSION = "1.0.4"
+$APP_VERSION = "1.0.5"
 $APP_NAME = "Odysseus"
 $APP_ICON = "static\icons\desktop_icon.ico"
 $DIST_DIR = "dist"
