@@ -32,7 +32,7 @@ This is the **Windows desktop port** of [Odysseus](https://github.com/odysseus-d
 - **Dynamic Port** — Automatically finds an available port if the default (7000) is in use
 - **Auto-Updater** — Checks both your fork and upstream for new releases every 12 hours
 - **Clean Shutdown** — Graceful subprocess termination on exit
-- **Inno Setup Installer** — ~77 MB compressed installer, ~211 MB installed
+- **Inno Setup Installer** — ~65 MB installer, ~195 MB installed (single-file setup, no admin required)
 
 ---
 
