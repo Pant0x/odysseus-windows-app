@@ -6,7 +6,7 @@ from src.runtime_paths import get_app_root, get_default_data_dir
 
 
 def test_get_app_root_normal_run():
-    """Verify that get_app_root returns the repository root parent of src/ when not frozen."""
+    """Repo root (parent of src/) when not frozen."""
     with mock.patch.object(sys, "frozen", False, create=True):
         app_root = get_app_root()
         # Verify it is a valid directory path and matches expected parent structure

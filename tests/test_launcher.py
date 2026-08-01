@@ -1,4 +1,3 @@
-# tests/test_launcher.py
 import sys
 import os
 from unittest import mock

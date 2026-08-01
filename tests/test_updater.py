@@ -1,4 +1,3 @@
-# tests/test_updater.py
 import json
 import threading
 import time
