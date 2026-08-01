@@ -100,10 +100,17 @@ jobs:
         run: python -m pip install -r requirements.txt
 
       - name: Release test gate (deterministic suites)
-        # Full pytest stays informational in ci.yml (env-dependent MCP
-        # collection failures); this gate only blocks on suites that are
-        # green locally and stable across machines.
-        run: python -m pytest tests/test_launcher.py tests/test_updater.py tests/test_windows_update_script.py tests/test_runtime_paths.py tests/test_app_static_mime.py -q
+        # Same gate as ci.yml's python-tests job: the suites that are green
+        # locally and stable across machines. Full pytest stays informational
+        # (known env-dependent failures on this fork).
+        shell: pwsh
+        run: |
+          python -m pytest tests/test_launcher.py tests/test_updater.py `
+            tests/test_windows_update_script.py tests/test_runtime_paths.py `
+            tests/test_app_static_mime.py tests/test_imap_mailbox_quoting.py `
+            tests/test_mcp_email_decode_header_spaces.py `
+            tests/test_mcp_memory_owner_scope.py `
+            tests/test_rag_server_directory_nonstring.py -q
 
       - name: Install Inno Setup
         run: choco install innosetup -y --no-progress

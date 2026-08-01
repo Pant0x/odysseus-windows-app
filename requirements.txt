@@ -39,7 +39,9 @@ python-dateutil
 caldav
 cryptography
 bcrypt
-mcp
+# mcp_servers/* use the mcp 1.x Server API (@server.list_tools decorator); mcp 2.x
+# removed it. Keep <2 or the MCP tools fail to import (frozen EXE included).
+mcp>=1.0,<2
 pyotp
 qrcode[pil]
 croniter
