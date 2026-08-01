@@ -1,25 +1,11 @@
 # updater.py
-"""Dual-tier GitHub updater for the Odysseus Windows desktop app.
+"""Dual-tier updater for the Windows desktop app: checks the fork's GitHub
+releases (Tier 1) and tracks upstream commits on odysseus-dev/odysseus (Tier 2).
 
-Tier 1 - Executable release check (fork, user-facing):
-  Queries the fork repo (Pant0x/odysseus-windows-app) GitHub Releases API,
-  compares the latest tag against CURRENT_VERSION, and offers the newest
-  Windows installer (.exe/.zip). Releases without a valid installer asset
-  are skipped so the Download button can never be dead.
-
-Tier 2 - Upstream core commit tracking (informational "hot-reload" signal):
-  Queries upstream (odysseus-dev/odysseus) Commits/Compare API and persists
-  the last-seen SHA in current_commit.json under DATA_DIR. New upstream
-  commits are logged and surfaced as an informational caption inside the
-  next update dialog.
-
-  SAFETY (frozen builds): a compiled EXE imports Python from the PyInstaller
-  archive, not from loose files on disk, and the fork has diverged from
-  upstream main (Windows packaging, runtime paths, event loop, ...).
-  Extracting upstream source over the bundle would create a broken
-  mixed-version app, so upstream changes NEVER auto-apply at runtime. The
-  read-only scripts/sync_upstream.py reports behind/ahead counts for the
-  maintainer to merge on the dev machine.
+SAFETY: a frozen EXE runs Python from the PyInstaller archive and the fork has
+diverged from upstream, so upstream source NEVER auto-applies at runtime —
+that would produce a broken mixed-version app. scripts/sync_upstream.py
+reports the drift for the maintainer to merge on the dev machine.
 """
 import json
 import logging
@@ -36,22 +22,18 @@ from packaging.version import Version
 UPSTREAM_REPO = "odysseus-dev/odysseus"
 CUSTOM_REPO_DEFAULT = "Pant0x/odysseus-windows-app"
 CUSTOM_REPO = os.environ.get("ODYSSEUS_UPDATE_REPO", CUSTOM_REPO_DEFAULT).strip()
-# Single source of truth: APP_VERSION lives in src/constants.py. Importing it
-# here means a release bump can never silently desync the updater's "current
-# version" (which would make users see stale "update available" dialogs or
-# wrongly claim they're up to date).
+# Single source of truth — APP_VERSION lives in src/constants.py so a release
+# bump can never desync the updater's "current version".
 from src.constants import APP_VERSION as CURRENT_VERSION
 
 logger = logging.getLogger("updater")
 
-# One update check at a time. The 12h background timer, the startup check
-# and a manual tray click all funnel through check_and_notify; this
-# non-blocking lock drops duplicate executions instead of stacking dialogs.
+# Only one check at a time (12h timer, startup check, manual tray click all
+# funnel through check_and_notify); drop duplicates instead of stacking dialogs.
 _check_lock = threading.Lock()
 
-# Tkinter is not thread-safe: Tk() roots must be created and run on a single
-# thread. All dialogs are queued here and executed serially on one dedicated
-# daemon thread, so worker threads never touch Tk directly.
+# Tk isn't thread-safe, so every dialog is queued and run on one dedicated
+# daemon thread instead of letting workers touch Tk directly.
 _ui_queue = None
 _ui_thread = None
 
@@ -80,19 +62,13 @@ def _start_ui_dispatcher():
 
 
 def _show_dialog_on_ui_thread(builder):
-    """Run a dialog builder (which calls Tk().mainloop()) on the UI thread."""
+    """Queue a dialog builder onto the single UI thread."""
     _start_ui_dispatcher()
     _ui_queue.put(builder)
 
 
 def _get_dialog_icon_path():
-    """Resolve the bundled desktop icon, frozen-build aware.
-
-    In source runs the icon lives at <repo>/static/icons/desktop_icon.ico; in
-    the frozen EXE it is inside PyInstaller's _MEIPASS extraction (bundled via
-    --add-data "static;static"). Returns None when the icon is missing so the
-    dialog can fall back to the default window icon.
-    """
+    """Bundled desktop icon path, frozen-build aware (None if missing)."""
     try:
         if getattr(sys, "frozen", False):
             base = getattr(sys, "_MEIPASS", os.path.dirname(os.path.abspath(sys.executable)))
@@ -107,7 +83,7 @@ def _get_dialog_icon_path():
 
 
 def _apply_dialog_icon(dialog):
-    """Set the dialog window icon to the Odysseus desktop icon (best effort)."""
+    """Set the dialog icon to the desktop icon (best effort)."""
     icon_path = _get_dialog_icon_path()
     if not icon_path:
         return
@@ -119,11 +95,7 @@ def _apply_dialog_icon(dialog):
 
 
 def _pick_download_url(assets):
-    """Prefer .exe, then .zip, then 'portable' assets; '' if none match.
-
-    A release with no matching asset must not be offered to the user — the
-    Download button would open an empty URL.
-    """
+    """Prefer .exe, then .zip, then 'portable' assets; '' if none match."""
     exe = zip_ = portable = ""
     for asset in assets or []:
         name = str(asset.get("name", "")).lower()
@@ -137,10 +109,7 @@ def _pick_download_url(assets):
 
 
 def _fetch_release(repo: str, timeout: int):
-    """Fetch the latest release metadata from a GitHub repo.
-
-    Returns a dict with version info, or None on failure.
-    """
+    """Fetch latest release metadata for a repo, or None on any failure."""
     url = f"https://api.github.com/repos/{repo}/releases/latest"
     try:
         ctx = ssl.create_default_context()
@@ -168,14 +137,11 @@ def _fetch_release(repo: str, timeout: int):
     }
 
 
-# ── Tier 2: upstream core commit tracking (informational) ─────────────────
+# Tier 2: upstream commit tracking (informational)
 
 def fetch_upstream_commit(owner: str = "odysseus-dev", repo: str = "odysseus",
                           branch: str = "main", timeout: int = 10):
-    """Fetch the latest upstream commit for a branch.
-
-    Returns (sha, date, message) or None on failure.
-    """
+    """Fetch the latest upstream commit: returns (sha, date, message)."""
     url = f"https://api.github.com/repos/{owner}/{repo}/commits/{branch}"
     try:
         ctx = ssl.create_default_context()
@@ -196,7 +162,7 @@ def fetch_upstream_commit(owner: str = "odysseus-dev", repo: str = "odysseus",
 
 
 def _upstream_state_path():
-    """Path to the persisted last-seen SHA (lives with all app data)."""
+    """Path of the persisted last-seen SHA (lives with all app data)."""
     from src.constants import DATA_DIR
     return os.path.join(DATA_DIR, "current_commit.json")
 
@@ -227,12 +193,7 @@ def save_upstream_state(sha: str, date: str):
 
 
 def check_upstream_source(timeout: int = 5):
-    """Compare upstream main against the last-seen SHA (persisted).
-
-    Returns a dict with 'behind' (bool), 'new_commits' (int or None),
-    'sha', 'date', 'message'; or None if the check failed.
-    Persists the latest SHA on every successful check.
-    """
+    """Compare upstream main to the persisted SHA; persists the new SHA."""
     info = fetch_upstream_commit(timeout=timeout)
     if not info or not info[0]:
         return None
@@ -261,15 +222,14 @@ def check_upstream_source(timeout: int = 5):
             result["new_commits"] = int(cmp_data.get("ahead_by") or 0) or None
         except Exception:
             result["new_commits"] = None
+    # TODO: we burn a second API call here on every check; if GH starts
+    # rate-limiting us this is the first thing to gate behind the 12h timer.
     save_upstream_state(sha, date)
     return result
 
 
 def check_for_updates(timeout: int = 10):
-    """Check all configured repos and return info for the newest version.
-
-    Returns dict or None if already up-to-date or all checks fail.
-    """
+    """Check all configured repos; return info for the newest version or None."""
     repos = []
     if CUSTOM_REPO:
         repos.append(CUSTOM_REPO)
@@ -308,7 +268,7 @@ def check_for_updates(timeout: int = 10):
 
 
 def show_update_dialog(update_info: dict):
-    """Show a unified tkinter dialog informing the user about an available update."""
+    """tkinter dialog telling the user an update is available."""
     try:
         dialog = tk.Tk()
         dialog.title("Update Available")
@@ -401,12 +361,9 @@ def show_update_dialog(update_info: dict):
 
 
 def check_and_notify(background: bool = False):
-    """Run both updater tiers and notify the user when appropriate.
-
-    Args:
-        background: If True, runs silently (no dialog if up-to-date or on error).
-                    If False, always shows a result dialog.
-    """
+    """Run both tiers and notify the user (silently when background=True)."""
+    # TODO: retry once on 429 — the release API occasionally rate-limits us
+    # right after a manual click + the 12h timer firing together.
     if not _check_lock.acquire(blocking=False):
         logger.info("update check already in flight — skipping duplicate")
         return

@@ -299,7 +299,7 @@ def setup_system_tray(url):
     os._exit(0)
 
 
-# ── Auto-update timer (every 12 hours) ───────────────────────
+# Auto-update timer (every 12 hours)
 
 def _start_auto_update_timer():
     """Check for updates every 12 hours in a background daemon thread."""
@@ -359,7 +359,7 @@ def main_loop(url):
     open_webview(url)
 
 
-# ── Backward-compatible aliases (used by tests) ──────────────
+# Backward-compatible aliases (used by tests)
 
 def create_tray_image():
     """Create a 64x64 tray icon image (PIL)."""
