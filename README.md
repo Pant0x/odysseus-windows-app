@@ -46,7 +46,7 @@ Get the latest installer from the [Releases](https://github.com/Pant0x/odysseus-
 
 ## Quick Start
 
-1. Download `OdysseusSetup-1.0.5.exe` from [Releases](https://github.com/Pant0x/odysseus-windows-app/releases)
+1. Download `OdysseusSetup-1.0.6.exe` from [Releases](https://github.com/Pant0x/odysseus-windows-app/releases)
 2. Run the installer — Odysseus starts automatically after installation
 3. The app icon appears in your system tray
 4. Click **Open Odysseus** from the tray to launch the window
@@ -82,7 +82,7 @@ pip install -r requirements.txt
 
 Outputs:
 - `dist\Odysseus\Odysseus.exe` — portable standalone EXE
-- `dist\OdysseusSetup-1.0.5.exe` — Inno Setup installer
+- `dist\OdysseusSetup-1.0.6.exe` — Inno Setup installer
 
 ### Development Mode
 
@@ -101,7 +101,7 @@ Opens at `http://127.0.0.1:7000`. Hot-reload is available for frontend changes.
 | `APP_BIND` | `127.0.0.1` | Server bind address |
 | `APP_PORT` | `7000` | Preferred server port |
 | `ODYSSEUS_UPDATE_REPO` | *(optional)* | Your GitHub fork for update checks (`owner/repo`) |
-| `ODYSSEUS_VERSION` | `1.0.5` | Current version tag |
+| `ODYSSEUS_VERSION` | `1.0.6` | Current version tag |
 
 ---
 

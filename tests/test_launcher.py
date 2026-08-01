@@ -4,6 +4,7 @@ import os
 from unittest import mock
 import pytest
 
+import launcher
 from launcher import NullWriter, create_tray_image, on_open_browser, on_exit, open_browser
 
 
@@ -35,28 +36,26 @@ def test_on_open_browser():
 
 
 def test_on_exit():
-    with mock.patch("os._exit") as mock_exit:
-        icon_mock = mock.Mock()
-        item_mock = mock.Mock()
-        on_exit(icon_mock, item_mock)
-        icon_mock.stop.assert_called_once()
-        mock_exit.assert_called_once_with(0)
+    icon_mock = mock.Mock()
+    item_mock = mock.Mock()
+    launcher._exit = False
+    on_exit(icon_mock, item_mock)
+    assert launcher._exit is True
+    icon_mock.stop.assert_called_once()
 
 
-def test_open_browser():
+def test_open_browser_without_splash():
     with mock.patch("webbrowser.open") as mock_open, \
          mock.patch("time.sleep") as mock_sleep:
+        open_browser("http://127.0.0.1:7000")
+        mock_open.assert_called_once_with("http://127.0.0.1:7000")
+        mock_sleep.assert_called_once_with(3.5)
 
-        # Test when splash_root is None
-        with mock.patch("launcher.splash_root", None):
-            open_browser("http://127.0.0.1:7000")
-            mock_open.assert_called_once_with("http://127.0.0.1:7000")
-            mock_sleep.assert_called_once_with(3.5)
 
+def test_open_browser_with_splash():
+    mock_splash = mock.Mock()
     with mock.patch("webbrowser.open") as mock_open, \
          mock.patch("time.sleep") as mock_sleep:
-        # Test when splash_root is present and gets destroyed
-        mock_splash = mock.Mock()
-        with mock.patch("launcher.splash_root", mock_splash):
-            open_browser("http://127.0.0.1:7000")
-            mock_splash.after.assert_called_once()
+        open_browser("http://127.0.0.1:7000", splash_root=mock_splash)
+        mock_splash.after.assert_called_once_with(100, mock_splash.destroy)
+        mock_open.assert_called_once_with("http://127.0.0.1:7000")

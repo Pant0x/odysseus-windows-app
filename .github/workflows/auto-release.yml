@@ -1,0 +1,172 @@
+name: Auto Release (upstream sync + build)
+
+# Releases a new patch version of the Windows port on a schedule (or manually):
+#   1. Attempts a SAFE merge of upstream odysseus-dev/odysseus main.
+#      On conflict: aborts and fails — never force-merges. Resolve manually,
+#      then re-run with "Skip upstream sync" if the conflict needs a human.
+#   2. Runs the deterministic release test gate.
+#   3. Builds the portable EXE + Inno Setup installer via
+#      build-windows-portable.ps1 (single source of truth for the bundle).
+#   4. Creates a GitHub Release for the current version (vX.Y.Z) with the
+#      installer attached, then auto-bumps all version files to X.Y.(Z+1).
+#
+# Version files bumped by this workflow (keep them in lockstep!):
+#   src/constants.py, build-windows-portable.ps1, installer/setup.iss,
+#   README.md (current-version references only — no changelog of old versions).
+
+on:
+  schedule:
+    # Every 12 hours: 02:00 and 14:00 UTC
+    - cron: "0 2,14 * * *"
+  workflow_dispatch:
+    inputs:
+      skip_upstream_sync:
+        description: "Skip upstream sync/merge (e.g., conflict resolved manually)"
+        type: boolean
+        default: false
+
+# Needs write to main + to create releases/upload assets.
+permissions:
+  contents: write
+
+# Never run two releases at once; queue instead of cancelling (a cancelled
+# build would skip the version bump and leave a half-released state).
+concurrency:
+  group: auto-release
+  cancel-in-progress: false
+
+jobs:
+  release:
+    name: Sync, test, build, release
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@9c091bb21b7c1c1d1991bb908d89e4e9dddfe3e0  # v7.0.0
+        with:
+          fetch-depth: 0
+          fetch-tags: true
+
+      - name: Detect current version
+        id: version
+        shell: pwsh
+        run: |
+          $line = Select-String -Path "src/constants.py" -Pattern 'APP_VERSION = "([^"]+)"' |
+            Select-Object -First 1
+          if (-not $line) { Write-Error "Could not read APP_VERSION from src/constants.py"; exit 1 }
+          $ver = $line.Matches[0].Groups[1].Value
+          $parts = $ver -split '\.'
+          if ($parts.Count -ne 3) { Write-Error "Unexpected version format: $ver"; exit 1 }
+          $parts[2] = [string]([int]$parts[2] + 1)
+          $next = $parts -join '.'
+          "ver=$ver" | Out-File -FilePath $env:GITHUB_ENV -Append
+          "next=$next" | Out-File -FilePath $env:GITHUB_ENV -Append
+          Write-Host "Current version: $ver  (next: $next)"
+
+      - name: Skip if this version is already released
+        shell: pwsh
+        run: |
+          gh release view "v$env:ver" 2>$null
+          if ($LASTEXITCODE -eq 0) {
+            Write-Host "Release v$env:ver already exists — nothing to do."
+            exit 0
+          }
+
+      - name: Sync upstream (safe merge)
+        if: ${{ !inputs.skip_upstream_sync }}
+        shell: pwsh
+        run: |
+          git fetch --no-tags https://github.com/odysseus-dev/odysseus.git main:refs/remotes/upstream/main
+          if ($LASTEXITCODE -ne 0) { Write-Error "Failed to fetch upstream"; exit 1 }
+
+          if (git merge-base --is-ancestor refs/remotes/upstream/main HEAD) {
+            Write-Host "Already up to date with upstream main."
+          } else {
+            Write-Host "Attempting safe merge of upstream/main..."
+            git merge --no-commit --no-ff refs/remotes/upstream/main
+            if ($LASTEXITCODE -ne 0) {
+              git merge --abort
+              Write-Host "::error::Upstream merge conflicts — release aborted."
+              Write-Host "::error::Resolve manually, then re-run with 'Skip upstream sync'."
+              exit 1
+            }
+            git commit -m "chore: merge upstream odysseus-dev/odysseus main"
+          }
+
+      - uses: actions/setup-python@a309ff8b426b58ec0e2a45f0f869d46889d02405  # v6.2.0
+        with:
+          python-version: "3.11"
+          cache: pip
+
+      - name: Install dependencies
+        run: python -m pip install -r requirements.txt
+
+      - name: Release test gate (deterministic suites)
+        # Full pytest stays informational in ci.yml (env-dependent MCP
+        # collection failures); this gate only blocks on suites that are
+        # green locally and stable across machines.
+        run: python -m pytest tests/test_launcher.py tests/test_updater.py tests/test_windows_update_script.py tests/test_runtime_paths.py tests/test_app_static_mime.py -q
+
+      - name: Install Inno Setup
+        run: choco install innosetup -y --no-progress
+
+      - name: Build portable EXE + installer
+        shell: pwsh
+        run: |
+          & ".\build-windows-portable.ps1"
+          if ($LASTEXITCODE -ne 0) { Write-Error "Build script failed"; exit 1 }
+
+      - name: Verify installer artifact
+        shell: pwsh
+        run: |
+          $setup = "dist\OdysseusSetup-$env:ver.exe"
+          if (-not (Test-Path $setup)) {
+            Write-Error "Installer missing: $setup"
+            exit 1
+          }
+          $sizeMb = [math]::Round((Get-Item $setup).Length / 1MB, 1)
+          Write-Host "Installer ready: $setup ($sizeMb MB)"
+
+      - name: Create GitHub release
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          $prevTag = git tag --sort=-v:refname |
+            Where-Object { $_ -match '^v\d+\.\d+\.\d+$' } | Select-Object -First 1
+          $notes = ""
+          if ($prevTag) {
+            $notes = git log --oneline --first-parent "$prevTag..HEAD" | Out-String
+          }
+          if (-not $notes.Trim()) { $notes = "Automated release build." }
+          gh release create "v$env:ver" "dist\OdysseusSetup-$env:ver.exe" `
+            --title "Odysseus v$env:ver (Windows)" --notes $notes
+
+      - name: Bump version to next patch
+        shell: pwsh
+        run: |
+          $files = @("src/constants.py", "build-windows-portable.ps1", "installer/setup.iss")
+          foreach ($f in $files) {
+            $raw = Get-Content $f -Raw
+            if (-not $raw.Contains($env:ver)) { Write-Error "$f does not contain version $env:ver"; exit 1 }
+            $raw = $raw.Replace($env:ver, $env:next)
+            Set-Content -Path $f -Value $raw -NoNewline
+          }
+          # README: bump only current-version references (keep changelog-free).
+          $readme = Get-Content "README.md" -Raw
+          $readme = $readme.Replace("OdysseusSetup-$env:ver.exe", "OdysseusSetup-$env:next.exe")
+          $readme = $readme.Replace("| `ODYSSEUS_VERSION` | $env:ver |", "| `ODYSSEUS_VERSION` | $env:next |")
+          Set-Content -Path "README.md" -Value $readme -NoNewline
+          Write-Host "Bumped $env:ver -> $env:next"
+
+      - name: Commit and push version bump
+        shell: pwsh
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add -A
+          git diff --cached --quiet
+          if ($LASTEXITCODE -eq 0) {
+            Write-Host "No changes to commit."
+            exit 0
+          }
+          git commit -m "chore: bump version to $env:next (auto-release)"
+          git push origin main
