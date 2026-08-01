@@ -1,10 +1,9 @@
 #!/usr/bin/env python3
-"""Read-only upstream sync helper for developers (SOURCE mode only).
+"""Read-only upstream sync helper for the dev machine.
 
-Fetches upstream main and reports how far the local fork has drifted,
-without merging, checking out, or touching the working tree. Run it on the
-development machine (this repo is a git worktree there); it must never run
-inside the packaged app — frozen installs have no git repo to update.
+Fetches upstream main and reports how far the fork has drifted. Never merges,
+never touches the working tree, and must never run inside the packaged app
+(frozen installs have no git repo to update).
 
 Usage:
     python scripts/sync_upstream.py            # git fetch + drift report
